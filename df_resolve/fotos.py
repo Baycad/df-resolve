@@ -269,7 +269,11 @@ def enviar(nome):
         abort(404)
     mimetype = 'image/png' if nome.endswith('.png') else 'image/jpeg'
     resposta = send_from_directory(pasta(), nome, mimetype=mimetype, max_age=0)
-    # A foto só é vista por quem tem login: não pode ficar em cache compartilhado.
-    resposta.headers['Cache-Control'] = 'private, max-age=86400'
+    # A foto só é vista pela dona e pelo admin: nenhum cache pode guardá-la, nem o do aparelho. No A2 da
+    # Fase 10, com "private, max-age=86400", a miniatura apareceu para a admin_df sem nenhum GET da foto no
+    # log. Causa provável (não verificada no Expo Go): o cache HTTP em disco do Android (OkHttp do React
+    # Native) reaproveitou a cópia baixada pela comum_df, sem passar pela autorização do servidor. As fotos
+    # também ficariam no celular até 24 h depois do Sair. O app já guarda as fotos em memória (components/Foto.js).
+    resposta.headers['Cache-Control'] = 'no-store'
     resposta.headers['X-Content-Type-Options'] = 'nosniff'
     return resposta
