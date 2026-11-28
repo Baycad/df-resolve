@@ -128,7 +128,7 @@ Flask-Limiter 4.1.1, com dependências fixadas no requirements: limits 5.8.0, or
 - A chave primária não tem `AUTOINCREMENT`: quando a denúncia de maior id é excluída, o número volta a ser usado (visto com a 28 e a 30 na Fase 7).
 - Banco em uso: `PRAGMA user_version` = 1 depois da migração 0001. Um banco criado do zero pelo `create_all` nasce com as três colunas, mas com `user_version` 0; nesse banco a 0001 para sem alterar nada (estado "colunas presentes com versão 0"). Pendência para uma futura migração 0002.
 - `AuthToken` (tabela `auth_token`): id, token_hash (String 64, único, SHA-256 em hex), user_id (FK user.id, com índice), created_at, expires_at, revoked_at (vazio enquanto ativo). Datas em UTC sem fuso. O token em texto nunca é gravado.
-- Não existem: data de criação, foto, papel de administrador.
+- Não existe data de criação. Foto e papel de administrador vieram na Fase 10 (migração 0002).
 
 ## API atual (verificado e testado)
 
@@ -268,6 +268,13 @@ Todas as respostas de erro usam JSON no formato `{"message": "..."}`.
   - NÃO VERIFICADO: o comportamento do servidor gratuito no limite de CPU; as permissões do manifesto final (conferidas só no aparelho).
   - Diferença conhecida: `greenlet` 3.2.3 no venv local e 3.5.6 no servidor (não fixado; o projeto não usa o modo assíncrono do SQLAlchemy).
 
+- Fase 10 (admin, foto e visual), na branch `fase10-admin-foto-design` (PR aberto em 2026-11-28; não mergeado).
+  - API: migração `0002_admin_foto.py` (`user.is_admin` e `denuncia.foto`; aceita banco com `user_version` 0 ou 1 e grava 2), `df_resolve/scripts/marcar_admin.py` (marca o admin por usuário), `fotos.py` (JPEG/PNG pelos primeiros bytes, até 5 MB, nome aleatório em `instance/fotos/`), rotas `PUT/GET/DELETE /denuncias/<id>/foto` e `/admin/*`. `POST /denuncias/` passou a devolver também `denuncia`. Status: Pendente, Em análise, Resolvida, Rejeitada.
+  - App: `expo-image-picker ~58.0.10` (instalado pelo `npm install`, versão do `bundledNativeModules.json`, porque o `expo install` não alcançou a API do Expo na nuvem), tela `(app)/admin`, foto na nova denúncia e no detalhe, visual novo (fundo `#F3F6F4`, cartões brancos, cabeçalho verde, ícones por categoria em emoji, filtros, resumo, andamento). Mensagem de falta de rede sem "Flask" e "Wi-Fi".
+  - Testado na nuvem: 38 testes da API com `test_client` sobre bancos de teste (cópias criadas do zero, nunca o banco real) e a migração em bancos com `user_version` 0 e 1, duas vezes cada. `expo export` Android: 1175 módulos, sem erro.
+  - NÃO TESTADO: app no celular (câmera, galeria, visual), APK, servidor.
+  - Para publicar: backup do banco do servidor, `git pull`, migração 0002, `marcar_admin.py`, reload da web app, novo APK pelo EAS.
+
 ## Problemas conhecidos
 
 ### Antes de produção
@@ -334,12 +341,12 @@ Decidido: app em `mobile/` neste repositório, navegação com Expo Router, Java
 - Fase 7: novos campos. Categoria (7A e 7B) no `main`; GPS (7C) na branch `fase7c-gps`, mergeada no `main`. Concluída.
 - Fase 8: visual (paleta, escala de tipo, alvos de 48 dp, selo de status, rodapé fixo) na branch `fase8-visual`. As mensagens de erro ficaram pendentes.
 - Fase 9: backend no PythonAnywhere e APK pelo EAS, implementada e testada; pendentes: guia em PDF, recriar o banco do servidor em 2026-11-27 e limpeza.
-- Foto nas denúncias: adiada (decisões D8 a D12 em aberto: quantidade, tipos, Pillow, limite de envios, `.gitignore`).
+- Foto nas denúncias: Fase 10 (uma por denúncia, JPEG/PNG, 5 MB, sem Pillow, em `instance/fotos/`, já coberta pelo `.gitignore`). Limite de envios por conta: em aberto.
 
 ## Decisões pendentes do usuário
 
 1. Destino do `index.html`: ele é servido em `/` e confunde quem abre a raiz.
-2. Quem altera o status das denúncias (administrador?).
+2. Decidido (Fase 10): o status é alterado pelo administrador, marcado por script no servidor.
 3. Novos campos para versões futuras: data, região administrativa, foto (categoria e GPS entraram na Fase 7).
 4. Ferramenta de migração: decidido script manual versionado (D2, Fase 7). Rever se o projeto crescer.
 5. Quando atualizar dependências (não antes da apresentação de 2026-11-28). O `expo install --check` de 2026-11-16 aponta: `expo` 58.0.25, `expo-constants` 58.0.16, `expo-linking` 58.0.17, `expo-location` 58.0.22, `expo-router` 58.0.31, `expo-secure-store` 58.0.3, `expo-status-bar` 58.0.5 e `react-native-safe-area-context` 5.11.1. O aviso do Metro passou a dizer "58.0.22 → ~58.0.25" e "7 other packages".

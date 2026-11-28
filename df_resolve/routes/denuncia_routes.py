@@ -4,6 +4,7 @@ from flask import Blueprint, abort, request, jsonify
 from flask_login import login_required, current_user
 
 from df_resolve.models.models import db, Denuncia
+from df_resolve import fotos
 
 bp = Blueprint('denuncia', __name__, url_prefix='/denuncias')
 
@@ -15,6 +16,8 @@ CAMPOS_DENUNCIA = {
 }
 # Só denúncias com este status podem ser editadas ou excluídas pelo dono.
 STATUS_EDITAVEL = 'Pendente'
+# Status que o admin pode atribuir (Fase 10). A ordem é a do fluxo, usada também no app.
+STATUS_VALIDOS = ('Pendente', 'Em análise', 'Resolvida', 'Rejeitada')
 # Chaves de categoria gravadas no banco (D4). Os rótulos ficam no app (mobile/utils/validacao.js).
 CATEGORIAS = ('buraco', 'iluminacao', 'lixo', 'calcada', 'sinalizacao', 'arvore', 'esgoto', 'outros')
 MENSAGEM_CATEGORIA = 'Categoria inválida. Use uma destas: ' + ', '.join(CATEGORIAS) + '.'
@@ -114,8 +117,8 @@ def _validar_campos(dados, parcial):
     return valores, None
 
 
-def _como_json(d):
-    return {
+def _como_json(d, com_autor=False):
+    dados = {
         'id': d.id,
         'titulo': d.titulo,
         'descricao': d.descricao,
@@ -125,7 +128,12 @@ def _como_json(d):
         'categoria': d.categoria,
         'latitude': d.latitude,
         'longitude': d.longitude,
+        # Caminho relativo da foto (Fase 10), ou null. O "v" muda quando a foto muda (evita cache antigo).
+        'foto_url': f'/denuncias/{d.id}/foto?v={d.foto[:8]}' if d.foto else None,
     }
+    if com_autor:
+        dados['autor'] = d.autor.username if d.autor else None
+    return dados
 
 
 def _denuncia_do_usuario(denuncia_id):
@@ -165,7 +173,8 @@ def criar_denuncia():
     db.session.add(nova_denuncia)
     db.session.commit()
 
-    return jsonify({'message': 'Denúncia criada com sucesso'}), 201
+    # "denuncia" foi acrescentado na Fase 10: o app precisa do id para enviar a foto em seguida.
+    return jsonify({'message': 'Denúncia criada com sucesso', 'denuncia': _como_json(nova_denuncia)}), 201
 
 
 @bp.route('/', methods=['GET'])
@@ -208,6 +217,66 @@ def excluir_denuncia(denuncia_id):
     if denuncia.status != STATUS_EDITAVEL:
         return _nao_editavel()
 
+    arquivo = denuncia.foto
     db.session.delete(denuncia)
     db.session.commit()
+    fotos.apagar(arquivo)
     return jsonify({'message': 'Denúncia excluída com sucesso'}), 200
+
+
+# ------------------------------------------------------------------
+# Foto (Fase 10): uma por denúncia
+# ------------------------------------------------------------------
+def _denuncia_visivel(denuncia_id):
+    """Para ver a foto: o dono ou um admin. Os outros recebem 404, como no detalhe."""
+    if getattr(current_user, 'is_admin', False):
+        denuncia = db.session.get(Denuncia, denuncia_id)
+        if denuncia is None:
+            abort(404)
+        return denuncia
+    return _denuncia_do_usuario(denuncia_id)
+
+
+@bp.route('/<int:denuncia_id>/foto', methods=['PUT'])
+@login_required
+def enviar_foto(denuncia_id):
+    denuncia = _denuncia_do_usuario(denuncia_id)
+    if denuncia.status != STATUS_EDITAVEL:
+        return _nao_editavel()
+
+    arquivo, problema = fotos.salvar(request)
+    if problema:
+        return _erro(problema)
+
+    antigo = denuncia.foto
+    denuncia.foto = arquivo
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        fotos.apagar(arquivo)
+        raise
+    fotos.apagar(antigo)
+    return jsonify(_como_json(denuncia)), 200
+
+
+@bp.route('/<int:denuncia_id>/foto', methods=['GET'])
+@login_required
+def ver_foto(denuncia_id):
+    denuncia = _denuncia_visivel(denuncia_id)
+    if not denuncia.foto:
+        abort(404)
+    return fotos.enviar(denuncia.foto)
+
+
+@bp.route('/<int:denuncia_id>/foto', methods=['DELETE'])
+@login_required
+def remover_foto(denuncia_id):
+    denuncia = _denuncia_do_usuario(denuncia_id)
+    if denuncia.status != STATUS_EDITAVEL:
+        return _nao_editavel()
+    antigo = denuncia.foto
+    denuncia.foto = None
+    db.session.commit()
+    fotos.apagar(antigo)
+    return jsonify(_como_json(denuncia)), 200

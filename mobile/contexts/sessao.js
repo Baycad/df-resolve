@@ -45,6 +45,8 @@ export function SessaoProvider({ children }) {
   const [carregando, setCarregando] = useState(true);
   const [token, setToken] = useState(null);
   const [usuario, setUsuario] = useState(null);
+  // Fase 10: só decide se o app mostra o Painel. Quem garante o acesso é o servidor (403).
+  const [admin, setAdmin] = useState(false);
   const [aviso, setAviso] = useState('');
 
   // Ao abrir o app: valida o token salvo com GET /auth/me.
@@ -58,6 +60,7 @@ export function SessaoProvider({ children }) {
           if (ativo) {
             setToken(salvo);
             setUsuario(eu?.username ?? null);
+            setAdmin(eu?.is_admin === true);
           }
         } catch (erro) {
           if (erro instanceof ErroApi && erro.status === 401) {
@@ -85,8 +88,16 @@ export function SessaoProvider({ children }) {
       await api.revogarToken(resposta.token).catch(() => {});
       throw new ErroApi('armazenamento', 'Não foi possível guardar a sessão neste aparelho.');
     }
+    // O /auth/token não diz se a conta é admin: pergunta ao /auth/me. Se falhar, entra sem o Painel.
+    let ehAdmin = false;
+    try {
+      ehAdmin = (await api.eu(resposta.token))?.is_admin === true;
+    } catch {
+      // Segue sem o Painel; ele aparece na próxima abertura do app.
+    }
     setAviso('');
     setUsuario(username);
+    setAdmin(ehAdmin);
     setToken(resposta.token);
   }, []);
 
@@ -102,6 +113,7 @@ export function SessaoProvider({ children }) {
     // Sem confirmação da remoção, o token pode voltar a ser usado ao reabrir o app.
     if (!apagou) setAviso(AVISO_NAO_APAGOU);
     setUsuario(null);
+    setAdmin(false);
     setToken(null);
   }, [token]);
 
@@ -109,6 +121,7 @@ export function SessaoProvider({ children }) {
     await apagarToken();
     setAviso(AVISO_EXPIRADA);
     setUsuario(null);
+    setAdmin(false);
     setToken(null);
   }, []);
 
@@ -117,6 +130,7 @@ export function SessaoProvider({ children }) {
       carregando,
       token,
       usuario,
+      admin,
       aviso,
       avisar: setAviso,
       limparAviso: () => setAviso(''),
@@ -124,7 +138,7 @@ export function SessaoProvider({ children }) {
       sair,
       sessaoExpirada,
     }),
-    [carregando, token, usuario, aviso, entrar, sair, sessaoExpirada],
+    [carregando, token, usuario, admin, aviso, entrar, sair, sessaoExpirada],
   );
 
   return <SessaoContexto.Provider value={valor}>{children}</SessaoContexto.Provider>;

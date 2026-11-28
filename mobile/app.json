@@ -42,6 +42,14 @@
           "isAndroidBackgroundLocationEnabled": false,
           "isIosBackgroundLocationEnabled": false
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "O DF Resolve abre a galeria só quando você toca em Galeria, para anexar uma foto do local.",
+          "cameraPermission": "O DF Resolve usa a câmera só quando você toca em Câmera, para fotografar o local da denúncia.",
+          "microphonePermission": false
+        }
       ]
     ],
     "extra": {

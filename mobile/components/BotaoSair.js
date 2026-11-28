@@ -26,7 +26,7 @@ export function BotaoSair() {
         pressed && !saindo && { opacity: 0.85 }, // o mesmo retorno de toque do Botao
       ]}
     >
-      <Text style={{ color: saindo ? cores.desabilitado : cores.primaria, fontSize: tipo.corpo, fontWeight: '600' }}>
+      <Text style={{ color: saindo ? cores.sobrePrimariaSuave : cores.sobrePrimaria, fontSize: tipo.corpo, fontWeight: '600' }}>
         {saindo ? 'Saindo...' : 'Sair'}
       </Text>
     </Pressable>
