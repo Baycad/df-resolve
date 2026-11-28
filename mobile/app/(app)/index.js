@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Botao, cores, Mensagem, SeloStatus, tipo } from '../../components/ui';
+import { CartaoDenuncia } from '../../components/CartaoDenuncia';
+import { Botao, Carregando, cores, EstadoVazio, Filtro, tipo } from '../../components/ui';
 import { useSessao } from '../../contexts/sessao';
 import { api, ErroApi, textoDoErro } from '../../services/api';
-import { rotuloCategoria } from '../../utils/validacao';
+import { STATUS } from '../../utils/validacao';
 
 // Toques nos primeiros 500 ms depois de a lista voltar a ter foco são ignorados:
 // costumam ser toques repetidos que sobraram da tela anterior (ressalva do C6).
@@ -19,7 +20,8 @@ export default function MinhasDenuncias() {
   const navigation = useNavigation();
   // Espaço da barra de navegação do Android (L1): vai no rodapé fixo, que é o último elemento da tela.
   const insets = useSafeAreaInsets();
-  const { token, usuario, sessaoExpirada } = useSessao();
+  const { token, usuario, admin, sessaoExpirada } = useSessao();
+  const [filtro, setFiltro] = useState(null); // null: todas
   const [estado, setEstado] = useState('carregando'); // carregando | pronto | erro
   const [denuncias, setDenuncias] = useState([]);
   const [erro, setErro] = useState('');
@@ -94,23 +96,70 @@ export default function MinhasDenuncias() {
     }, [carregar]),
   );
 
+  const filtradas = filtro ? denuncias.filter((d) => d.status === filtro) : denuncias;
+  const contagem = (status) => denuncias.filter((d) => d.status === status).length;
+
   if (estado === 'carregando') {
-    return (
-      <View style={styles.centro}>
-        <ActivityIndicator size="large" color={cores.primaria} />
-        <Text style={styles.suave}>Carregando denúncias...</Text>
-      </View>
-    );
+    return <Carregando texto="Carregando denúncias..." />;
   }
 
   if (estado === 'erro') {
     return (
-      <View style={[styles.centro, styles.padding]}>
-        <Mensagem>{erro}</Mensagem>
-        <Botao titulo="Tentar de novo" onPress={() => carregar()} />
+      <View style={[styles.tela, styles.padding]}>
+        <EstadoVazio icone="📡" titulo="Não deu para carregar" texto={erro}>
+          <View style={styles.botaoErro}>
+            <Botao titulo="Tentar de novo" onPress={() => carregar()} />
+          </View>
+        </EstadoVazio>
       </View>
     );
   }
+
+  const cabecalho = (
+    <View style={styles.cabecalho}>
+      <View style={styles.resumo}>
+        <Text style={styles.ola}>{usuario ? `Olá, ${usuario}` : 'Olá'}</Text>
+        <Text style={styles.subtitulo}>Acompanhe o que você registrou no DF.</Text>
+        <View style={styles.numeros}>
+          <Numero valor={denuncias.length} rotulo="Total" />
+          <Numero valor={contagem('Pendente') + contagem('Em análise')} rotulo="Em andamento" />
+          <Numero valor={contagem('Resolvida')} rotulo="Resolvidas" />
+        </View>
+      </View>
+      {admin ? (
+        <Pressable
+          onPress={() => abrir('/admin')}
+          accessibilityRole="button"
+          accessibilityHint="Abre o painel com as denúncias de todos"
+          android_ripple={{ color: cores.primariaClara }}
+          style={({ pressed }) => [styles.faixaAdmin, pressed && styles.pressionado]}
+        >
+          <Text style={styles.iconeAdmin} importantForAccessibility="no">
+            🛡️
+          </Text>
+          <View style={styles.flex}>
+            <Text style={styles.tituloAdmin}>Painel do administrador</Text>
+            <Text style={styles.textoAdmin}>Ver todas as denúncias e mudar o status</Text>
+          </View>
+          <Text style={styles.seta} importantForAccessibility="no">
+            ›
+          </Text>
+        </Pressable>
+      ) : null}
+      {denuncias.length > 0 ? (
+        <View style={styles.filtro}>
+          <Filtro
+            opcoes={[
+              { chave: null, rotulo: 'Todas', total: denuncias.length },
+              ...STATUS.map((st) => ({ chave: st, rotulo: st, total: contagem(st) })),
+            ]}
+            valor={filtro}
+            onChange={setFiltro}
+          />
+        </View>
+      ) : null}
+    </View>
+  );
 
   // O botão Nova denúncia fica num rodapé fixo, fora da lista: não rola com ela e fica embaixo,
   // ao alcance do polegar (princípio 1 do PRODUCT.md). O rodapé soma insets.bottom (L1).
@@ -119,59 +168,97 @@ export default function MinhasDenuncias() {
       <FlatList
         style={styles.flex}
         contentContainerStyle={styles.lista}
-        data={denuncias}
+        data={filtradas}
         keyExtractor={(d) => String(d.id)}
-        refreshing={atualizando}
-        onRefresh={() => carregar(true)}
-        ListHeaderComponent={usuario ? <Text style={styles.suave}>Conectado como {usuario}</Text> : null}
-        ListEmptyComponent={<Text style={styles.vazio}>Você ainda não tem denúncias registradas.</Text>}
-        renderItem={({ item }) => {
-          // Denúncia antiga, sem categoria: a primeira linha do cartão mostra só o selo (F3).
-          const categoria = rotuloCategoria(item.categoria);
-          return (
-            <Pressable
+        refreshControl={
+          <RefreshControl
+            refreshing={atualizando}
+            onRefresh={() => carregar(true)}
+            colors={[cores.primaria]}
+            tintColor={cores.primaria}
+          />
+        }
+        ListHeaderComponent={cabecalho}
+        ListEmptyComponent={
+          denuncias.length === 0 ? (
+            <EstadoVazio
+              icone="🏙️"
+              titulo="Nenhuma denúncia ainda"
+              texto="Viu um buraco, poste apagado ou lixo acumulado? Registre aqui e acompanhe a solução."
+            />
+          ) : (
+            <EstadoVazio icone="🔎" titulo="Nada com esse status" texto="Escolha outro filtro acima." />
+          )
+        }
+        renderItem={({ item }) => (
+          <View style={styles.item}>
+            <CartaoDenuncia
+              item={item}
+              token={token}
+              dica="Abre a denúncia para ver, editar ou excluir"
               onPress={() => abrir({ pathname: '/denuncia/[id]', params: { id: String(item.id) } })}
-              accessibilityRole="button"
-              accessibilityHint="Abre a denúncia para ver, editar ou excluir"
-              style={({ pressed }) => [styles.cartao, pressed && styles.cartaoPressionado]}
-            >
-              <View style={styles.topoCartao}>
-                <SeloStatus status={item.status} />
-                {categoria ? <Text style={styles.categoria}>{categoria}</Text> : null}
-              </View>
-              <Text style={styles.titulo}>{item.titulo}</Text>
-              <Text style={styles.endereco}>{item.endereco}</Text>
-              <Text style={styles.descricao} numberOfLines={3}>
-                {item.descricao}
-              </Text>
-            </Pressable>
-          );
-        }}
+            />
+          </View>
+        )}
       />
       <View style={[styles.rodape, { paddingBottom: 12 + insets.bottom }]}>
-        <Botao titulo="Nova denúncia" onPress={() => abrir('/nova')} />
+        <Botao titulo="Nova denúncia" icone="＋" onPress={() => abrir('/nova')} />
       </View>
     </View>
   );
 }
 
+function Numero({ valor, rotulo }) {
+  return (
+    <View style={styles.numero}>
+      <Text style={styles.valorNumero}>{valor}</Text>
+      <Text style={styles.rotuloNumero}>{rotulo}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  tela: { flex: 1, backgroundColor: cores.fundo },
+  tela: { flex: 1, backgroundColor: cores.fundoTela },
   flex: { flex: 1 },
-  centro: { flex: 1, justifyContent: 'center', alignItems: 'stretch', gap: 12, backgroundColor: cores.fundo },
   padding: { padding: 24 },
-  lista: { padding: 16, gap: 12, flexGrow: 1 },
-  cartao: { borderWidth: 1, borderColor: cores.borda, borderRadius: 8, padding: 12, gap: 4 },
-  cartaoPressionado: { backgroundColor: cores.superficiePressionada },
-  // Primeira linha do cartão: selo de status e, ao lado, a categoria (quebra de linha se faltar espaço).
-  topoCartao: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 4 },
-  categoria: { flexShrink: 1, fontSize: tipo.secundario, fontWeight: '600', color: cores.primaria },
-  titulo: { fontSize: tipo.corpo, fontWeight: '600', color: cores.texto },
-  endereco: { fontSize: tipo.secundario, color: cores.textoSecundario },
-  descricao: { fontSize: tipo.secundario, color: cores.texto },
-  // "Conectado como" e o texto de carregamento continuam centralizados.
-  suave: { color: cores.textoSecundario, textAlign: 'center' },
-  vazio: { marginTop: 48, textAlign: 'center', color: cores.textoSecundario, fontSize: tipo.corpo },
+  botaoErro: { alignSelf: 'stretch', marginTop: 8 },
+  lista: { paddingBottom: 16, flexGrow: 1 },
+  cabecalho: { gap: 12, marginBottom: 12 },
+  // Resumo no topo, emendado com o cabeçalho verde.
+  resumo: {
+    backgroundColor: cores.primaria,
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 20,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+    gap: 4,
+  },
+  ola: { fontSize: tipo.tituloTela, fontWeight: '700', color: cores.sobrePrimaria },
+  subtitulo: { fontSize: tipo.secundario, color: cores.sobrePrimaria },
+  numeros: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  numero: { flex: 1, backgroundColor: cores.primariaEscura, borderRadius: 14, paddingVertical: 10, alignItems: 'center' },
+  valorNumero: { fontSize: tipo.secao, fontWeight: '700', color: cores.sobrePrimaria },
+  rotuloNumero: { fontSize: tipo.ajuda, color: cores.sobrePrimariaSuave },
+  faixaAdmin: {
+    marginHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderRadius: 16,
+    backgroundColor: cores.fundo,
+    borderWidth: 1.5,
+    borderColor: cores.primaria,
+    overflow: 'hidden',
+  },
+  pressionado: { backgroundColor: cores.superficiePressionada },
+  iconeAdmin: { fontSize: 28 },
+  tituloAdmin: { fontSize: tipo.corpo, fontWeight: '700', color: cores.primaria },
+  textoAdmin: { fontSize: tipo.secundario, color: cores.textoSecundario },
+  seta: { fontSize: 28, color: cores.primaria },
+  filtro: { marginTop: 4 },
+  item: { paddingHorizontal: 16, marginBottom: 12 },
   rodape: {
     paddingHorizontal: 16,
     paddingTop: 12,

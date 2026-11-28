@@ -7,7 +7,7 @@ from flask_login import LoginManager
 from werkzeug.exceptions import HTTPException
 
 from df_resolve.models.models import db, User
-from df_resolve.routes import denuncia_routes, auth_routes
+from df_resolve.routes import denuncia_routes, auth_routes, admin_routes
 from df_resolve.limiter import limiter
 from df_resolve import auth_tokens
 
@@ -43,6 +43,11 @@ app.config["SQLALCHEMY_DATABASE_URI"] = f"sqlite:///{db_path}"
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
 db.init_app(app)
+
+# Fotos das denúncias (Fase 10): fora do Git, ao lado do banco. O limite do corpo corta envios enormes
+# antes de chegarem à rota (413); a rota confere o limite exato da foto.
+app.config["PASTA_FOTOS"] = os.path.join(instance_path, "fotos")
+app.config["MAX_CONTENT_LENGTH"] = 6 * 1024 * 1024
 
 
 # ------------------------------------------------------------------
@@ -88,12 +93,13 @@ limiter.init_app(app)
 
 app.register_blueprint(denuncia_routes.bp)
 app.register_blueprint(auth_routes.bp)
+app.register_blueprint(admin_routes.bp)
 
 
 # ------------------------------------------------------------------
 # Tratamento de erros
 # ------------------------------------------------------------------
-PREFIXOS_API = ("/auth/", "/denuncias")
+PREFIXOS_API = ("/auth/", "/denuncias", "/admin/")
 
 MENSAGENS_HTTP = {
     400: "Requisição inválida.",
@@ -101,6 +107,7 @@ MENSAGENS_HTTP = {
     403: "Acesso negado.",
     404: "Recurso não encontrado.",
     405: "Método não permitido.",
+    413: "Arquivo grande demais. Envie uma foto de até 5 MB.",
     415: "Tipo de conteúdo não suportado. Envie os dados em JSON.",
     429: "Muitas tentativas. Aguarde um pouco e tente novamente.",
 }

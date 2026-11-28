@@ -7,6 +7,8 @@ class User(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(80), unique=True, nullable=False)
     password = db.Column(db.String(255), nullable=False)
+    # Migração 0002 (Fase 10). Só um script no servidor marca alguém como admin; o app nunca muda isso.
+    is_admin = db.Column(db.Boolean, nullable=False, default=False, server_default='0')
 
 class Denuncia(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -19,6 +21,9 @@ class Denuncia(db.Model):
     categoria = db.Column(db.String(30))
     latitude = db.Column(db.Float)
     longitude = db.Column(db.Float)
+    # Migração 0002 (Fase 10): nome do arquivo da foto em instance/fotos/ (gerado pelo servidor), ou NULL.
+    foto = db.Column(db.String(64))
+    autor = db.relationship('User', lazy='joined')
 
 class AuthToken(db.Model):
     # Tokens do app mobile. Guarda só o hash; o token em texto nunca vai para o banco.

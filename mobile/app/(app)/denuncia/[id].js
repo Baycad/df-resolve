@@ -1,14 +1,31 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
-import { Botao, Campo, cores, Link, Mensagem, SeletorCategoria, SeloStatus, Tela, tipo } from '../../../components/ui';
+import { FotoDenuncia, FotoLocal, SemFoto } from '../../../components/Foto';
+import {
+  Botao,
+  Campo,
+  Carregando,
+  cores,
+  EstadoVazio,
+  IconeCategoria,
+  Link,
+  Mensagem,
+  Secao,
+  SeletorCategoria,
+  SeloStatus,
+  Tela,
+  tipo,
+} from '../../../components/ui';
 import { useSessao } from '../../../contexts/sessao';
 import { api, ErroApi, textoDoErro } from '../../../services/api';
+import { escolherFoto } from '../../../utils/foto';
 import { obterLocalizacao } from '../../../utils/localizacao';
 import {
   CAMPOS_DENUNCIA,
   CATEGORIAS,
+  iconeCategoria,
   rotuloCategoria,
   tamanho,
   textoLocalizacao,
@@ -41,14 +58,37 @@ function Leitura({ rotulo, valor }) {
   );
 }
 
-// Status em selo (texto e cor), com o mesmo rótulo dos outros campos. Fica sempre no topo da tela.
-function Status({ valor }) {
+// Topo da tela: ícone da categoria, número e status em selo (texto e cor).
+function Resumo({ denuncia }) {
   return (
-    <View style={styles.leitura}>
-      <Text style={styles.rotuloStatus}>Status</Text>
-      <View style={styles.linha}>
-        <SeloStatus status={valor} />
+    <View style={styles.resumo}>
+      <IconeCategoria icone={iconeCategoria(denuncia.categoria)} tamanho={56} />
+      <View style={styles.flex}>
+        <Text style={styles.numero}>Denúncia #{denuncia.id}</Text>
+        <Text style={styles.rotuloStatus}>Status</Text>
+        <SeloStatus status={denuncia.status} />
       </View>
+    </View>
+  );
+}
+
+// Passos do acompanhamento: mostra em que ponto a denúncia está.
+const PASSOS = ['Pendente', 'Em análise', 'Resolvida'];
+function Andamento({ status }) {
+  if (status === 'Rejeitada') {
+    return <Mensagem tipo="aviso">A equipe analisou e não vai atender esta denúncia.</Mensagem>;
+  }
+  const atual = PASSOS.indexOf(status);
+  return (
+    <View style={styles.passos} accessible accessibilityLabel={`Andamento: ${status}`}>
+      {PASSOS.map((passo, i) => (
+        <View key={passo} style={styles.passo}>
+          <View style={[styles.bolinha, i <= atual && styles.bolinhaFeita]}>
+            <Text style={[styles.textoBolinha, i <= atual && styles.textoBolinhaFeita]}>{i < atual ? '✓' : i + 1}</Text>
+          </View>
+          <Text style={[styles.textoPasso, i === atual && styles.textoPassoAtual]}>{passo}</Text>
+        </View>
+      ))}
     </View>
   );
 }
@@ -72,6 +112,10 @@ export default function DetalheDenuncia() {
   const [ocupado, setOcupado] = useState(null); // null | 'salvando' | 'excluindo'
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
+  // Foto (Fase 10): enviada ou removida na hora, separada do Salvar.
+  const [fotoNova, setFotoNova] = useState(null); // foto escolhida enquanto envia
+  const [fotoOcupada, setFotoOcupada] = useState(false);
+  const [avisoFoto, setAvisoFoto] = useState('');
   // Trava síncrona contra toques repetidos, comum ao Salvar e ao Excluir.
   const travado = useRef(false);
   const obtendo = useRef(false); // a mesma ideia, para o "Usar minha localização"
@@ -155,6 +199,62 @@ export default function DetalheDenuncia() {
     setAvisoLocal('');
   }
 
+  async function trocarFoto(origem) {
+    if (fotoOcupada || travado.current) return;
+    setAvisoFoto('');
+    const resultado = await escolherFoto(origem);
+    if (resultado.aviso) {
+      setAvisoFoto(resultado.aviso);
+      return;
+    }
+    if (!resultado.foto) return;
+    setFotoOcupada(true);
+    setFotoNova(resultado.foto);
+    try {
+      const d = await api.enviarFoto(token, id, resultado.foto);
+      setOriginal((antes) => ({ ...antes, foto_url: d.foto_url }));
+    } catch (e) {
+      if (e instanceof ErroApi && e.status === 401) {
+        await sessaoExpirada();
+        return;
+      }
+      if (e instanceof ErroApi && e.status === 409) {
+        setAviso(STATUS_MUDOU);
+        setFotoOcupada(false);
+        setFotoNova(null);
+        await carregar();
+        return;
+      }
+      setAvisoFoto(textoDoErro(e));
+    }
+    setFotoNova(null);
+    setFotoOcupada(false);
+  }
+
+  async function removerFoto() {
+    if (fotoOcupada || travado.current) return;
+    setAvisoFoto('');
+    setFotoOcupada(true);
+    try {
+      await api.removerFoto(token, id);
+      setOriginal((antes) => ({ ...antes, foto_url: null }));
+    } catch (e) {
+      if (e instanceof ErroApi && e.status === 401) {
+        await sessaoExpirada();
+        return;
+      }
+      setAvisoFoto(textoDoErro(e));
+    }
+    setFotoOcupada(false);
+  }
+
+  function confirmarRemocaoFoto() {
+    Alert.alert('Remover foto', 'A foto será apagada desta denúncia.', [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Remover', style: 'destructive', onPress: removerFoto },
+    ]);
+  }
+
   // Falha no Salvar ou no Excluir.
   async function tratarFalha(e) {
     if (e instanceof ErroApi && e.status === 401) {
@@ -228,28 +328,29 @@ export default function DetalheDenuncia() {
   }
 
   if (estado === 'carregando') {
-    return (
-      <View style={styles.centro}>
-        <ActivityIndicator size="large" color={cores.primaria} />
-        <Text style={styles.suave}>Carregando denúncia...</Text>
-      </View>
-    );
+    return <Carregando texto="Carregando denúncia..." />;
   }
 
   if (estado === 'naoEncontrada') {
     return (
-      <View style={[styles.centro, styles.padding]}>
-        <Mensagem>{NAO_ENCONTRADA}</Mensagem>
-        <Botao titulo="Voltar para a lista" onPress={voltar} />
+      <View style={styles.centro}>
+        <EstadoVazio icone="🔎" titulo="Não encontrada" texto={NAO_ENCONTRADA}>
+          <View style={styles.botaoVazio}>
+            <Botao titulo="Voltar para a lista" onPress={voltar} />
+          </View>
+        </EstadoVazio>
       </View>
     );
   }
 
   if (estado === 'erro') {
     return (
-      <View style={[styles.centro, styles.padding]}>
-        <Mensagem>{erro}</Mensagem>
-        <Botao titulo="Tentar de novo" onPress={carregar} />
+      <View style={styles.centro}>
+        <EstadoVazio icone="📡" titulo="Não deu para carregar" texto={erro}>
+          <View style={styles.botaoVazio}>
+            <Botao titulo="Tentar de novo" onPress={carregar} />
+          </View>
+        </EstadoVazio>
       </View>
     );
   }
@@ -258,105 +359,161 @@ export default function DetalheDenuncia() {
     return (
       <Tela>
         {aviso ? <Mensagem>{aviso}</Mensagem> : null}
-        <Mensagem tipo="aviso">
-          {`Esta denúncia está com status ${original.status}. Só é possível alterar denúncias com status ${STATUS_EDITAVEL}.`}
-        </Mensagem>
-        <Status valor={original.status} />
-        <Leitura rotulo="Categoria" valor={rotuloCategoria(original.categoria) ?? SEM_CATEGORIA} />
-        <Leitura rotulo="Título" valor={original.titulo} />
-        <Leitura rotulo="Endereço" valor={original.endereco} />
-        <Leitura rotulo="Descrição" valor={original.descricao} />
-        <Leitura rotulo="Localização" valor={textoLocalizacao(original.latitude, original.longitude) ?? SEM_LOCALIZACAO} />
+        <Secao>
+          <Resumo denuncia={original} />
+          <Andamento status={original.status} />
+        </Secao>
+        {original.foto_url ? <FotoDenuncia token={token} fotoUrl={original.foto_url} /> : null}
+        <Secao titulo="Detalhes">
+          <Leitura rotulo="Categoria" valor={rotuloCategoria(original.categoria) ?? SEM_CATEGORIA} />
+          <Leitura rotulo="Título" valor={original.titulo} />
+          <Leitura rotulo="Endereço" valor={original.endereco} />
+          <Leitura rotulo="Descrição" valor={original.descricao} />
+          <Leitura rotulo="Localização" valor={textoLocalizacao(original.latitude, original.longitude) ?? SEM_LOCALIZACAO} />
+        </Secao>
+        <Text style={styles.nota}>
+          {`Só é possível alterar denúncias com status ${STATUS_EDITAVEL}.`}
+        </Text>
       </Tela>
     );
   }
 
+  const bloqueado = ocupado !== null || obtendoLocal || fotoOcupada;
+
   return (
     <Tela>
-      <Status valor={original.status} />
-      <SeletorCategoria
-        rotulo="Categoria"
-        opcoes={CATEGORIAS}
-        valor={categoria}
-        onChange={setCategoria}
-        desabilitado={ocupado !== null}
-      />
-      <Campo
-        rotulo="Título"
-        value={titulo}
-        onChangeText={setTitulo}
-        editable={!ocupado}
-        ajuda={contador(titulo, 'titulo')}
-        returnKeyType="next"
-        onSubmitEditing={() => campoEndereco.current?.focus()}
-        submitBehavior="submit"
-      />
-      <Campo
-        ref={campoEndereco}
-        rotulo="Endereço"
-        value={endereco}
-        onChangeText={setEndereco}
-        editable={!ocupado}
-        ajuda={contador(endereco, 'endereco')}
-        autoComplete="street-address"
-        returnKeyType="next"
-        onSubmitEditing={() => campoDescricao.current?.focus()}
-        submitBehavior="submit"
-      />
-      <Campo
-        ref={campoDescricao}
-        rotulo="Descrição"
-        value={descricao}
-        onChangeText={setDescricao}
-        editable={!ocupado}
-        ajuda={contador(descricao, 'descricao')}
-        multiline
-        numberOfLines={5}
-        textAlignVertical="top"
-        estilo={styles.descricao}
-      />
-      <View style={styles.localizacao}>
-        <Text style={styles.rotulo}>Localização (opcional)</Text>
+      {aviso ? <Mensagem>{aviso}</Mensagem> : null}
+      <Secao>
+        <Resumo denuncia={original} />
+        <Andamento status={original.status} />
+      </Secao>
+      <Secao titulo="Foto do local">
+        {fotoNova ? (
+          <FotoLocal uri={fotoNova.uri} />
+        ) : original.foto_url ? (
+          <FotoDenuncia token={token} fotoUrl={original.foto_url} />
+        ) : (
+          <SemFoto />
+        )}
+        <View style={styles.botoesFoto}>
+          <View style={styles.flex}>
+            <Botao titulo="Câmera" icone="📷" variante="secundario" onPress={() => trocarFoto('camera')} desabilitado={bloqueado} />
+          </View>
+          <View style={styles.flex}>
+            <Botao titulo="Galeria" icone="🖼️" variante="secundario" onPress={() => trocarFoto('galeria')} desabilitado={bloqueado} />
+          </View>
+        </View>
+        {fotoOcupada ? <Text style={styles.nota}>Enviando foto...</Text> : null}
+        {original.foto_url && !fotoOcupada ? (
+          <Link titulo="Remover foto" onPress={confirmarRemocaoFoto} desabilitado={bloqueado} />
+        ) : null}
+        <Mensagem tipo="aviso">{avisoFoto}</Mensagem>
+      </Secao>
+      <Secao titulo="Categoria">
+        <SeletorCategoria opcoes={CATEGORIAS} valor={categoria} onChange={setCategoria} desabilitado={ocupado !== null} />
+      </Secao>
+      <Secao titulo="Detalhes">
+        <Campo
+          rotulo="Título"
+          value={titulo}
+          onChangeText={setTitulo}
+          editable={!ocupado}
+          ajuda={contador(titulo, 'titulo')}
+          returnKeyType="next"
+          onSubmitEditing={() => campoEndereco.current?.focus()}
+          submitBehavior="submit"
+        />
+        <Campo
+          ref={campoEndereco}
+          rotulo="Endereço"
+          value={endereco}
+          onChangeText={setEndereco}
+          editable={!ocupado}
+          ajuda={contador(endereco, 'endereco')}
+          autoComplete="street-address"
+          returnKeyType="next"
+          onSubmitEditing={() => campoDescricao.current?.focus()}
+          submitBehavior="submit"
+        />
+        <Campo
+          ref={campoDescricao}
+          rotulo="Descrição"
+          value={descricao}
+          onChangeText={setDescricao}
+          editable={!ocupado}
+          ajuda={contador(descricao, 'descricao')}
+          multiline
+          numberOfLines={5}
+          textAlignVertical="top"
+          estilo={styles.descricao}
+        />
+      </Secao>
+      <Secao titulo="Localização (opcional)">
         <Text style={styles.valor}>
           {obtendoLocal
             ? 'Obtendo localização...'
             : textoLocalizacao(localizacao?.latitude, localizacao?.longitude) ?? SEM_LOCALIZACAO}
         </Text>
-        <Link titulo="Usar minha localização" onPress={usarLocalizacao} desabilitado={ocupado !== null || obtendoLocal} />
+        <Botao
+          titulo="Usar minha localização"
+          icone="📍"
+          variante="secundario"
+          onPress={usarLocalizacao}
+          carregando={obtendoLocal}
+          desabilitado={ocupado !== null}
+        />
         {localizacao ? (
           <Link titulo="Remover localização" onPress={removerLocalizacao} desabilitado={ocupado !== null || obtendoLocal} />
         ) : null}
         <Mensagem tipo="aviso">{avisoLocal}</Mensagem>
-      </View>
+      </Secao>
       <Mensagem>{erro}</Mensagem>
       <Botao
         titulo="Salvar alterações"
         onPress={salvar}
         carregando={ocupado === 'salvando'}
-        desabilitado={!temAlteracao || ocupado !== null || obtendoLocal}
+        desabilitado={!temAlteracao || bloqueado}
       />
       <Botao
         titulo="Excluir denúncia"
         variante="perigo"
         onPress={confirmarExclusao}
         carregando={ocupado === 'excluindo'}
-        desabilitado={ocupado !== null}
+        desabilitado={bloqueado}
       />
     </Tela>
   );
 }
 
 const styles = StyleSheet.create({
-  centro: { flex: 1, justifyContent: 'center', alignItems: 'stretch', gap: 12, backgroundColor: cores.fundo },
-  padding: { padding: 24 },
-  suave: { color: cores.textoSecundario, textAlign: 'center' },
-  linha: { flexDirection: 'row' },
+  flex: { flex: 1 },
+  centro: { flex: 1, justifyContent: 'center', backgroundColor: cores.fundoTela },
+  botaoVazio: { alignSelf: 'stretch', marginTop: 8 },
   descricao: { minHeight: 120 },
+  botoesFoto: { flexDirection: 'row', gap: 8 },
   leitura: { gap: 4 },
-  localizacao: { gap: 6 },
-  rotulo: { fontSize: tipo.rotulo, fontWeight: '600', color: cores.texto },
-  // Só o rótulo "Status" é maior (pedido do usuário). Para voltar ao tamanho dos outros, usar
-  // styles.rotulo no componente Status; para estender, apontar outros rótulos para este estilo.
+  rotulo: { fontSize: tipo.rotulo, fontWeight: '600', color: cores.textoSecundario },
+  // Só o rótulo "Status" é maior (pedido do usuário na Fase 8).
   rotuloStatus: { fontSize: tipo.corpo, fontWeight: '600', color: cores.texto },
   valor: { fontSize: tipo.corpo, color: cores.texto },
+  nota: { fontSize: tipo.secundario, color: cores.textoSecundario, textAlign: 'center' },
+  resumo: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  numero: { fontSize: tipo.secundario, color: cores.textoSecundario },
+  passos: { flexDirection: 'row', justifyContent: 'space-between' },
+  passo: { flex: 1, alignItems: 'center', gap: 4 },
+  bolinha: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: cores.bordaSuave,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: cores.fundo,
+  },
+  bolinhaFeita: { backgroundColor: cores.primaria, borderColor: cores.primaria },
+  textoBolinha: { fontSize: tipo.secundario, fontWeight: '700', color: cores.textoSecundario },
+  textoBolinhaFeita: { color: cores.sobrePrimaria },
+  textoPasso: { fontSize: tipo.ajuda, color: cores.textoSecundario, textAlign: 'center' },
+  textoPassoAtual: { color: cores.texto, fontWeight: '700' },
 });

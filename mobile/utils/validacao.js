@@ -48,14 +48,14 @@ export const CAMPOS_DENUNCIA = {
 // Chaves copiadas de CATEGORIAS em df_resolve/routes/denuncia_routes.py, na mesma ordem.
 // A chave é o que vai para o servidor; o rótulo é o que aparece na tela.
 export const CATEGORIAS = [
-  { chave: 'buraco', rotulo: 'Buraco ou via danificada' },
-  { chave: 'iluminacao', rotulo: 'Iluminação pública' },
-  { chave: 'lixo', rotulo: 'Lixo e entulho' },
-  { chave: 'calcada', rotulo: 'Calçada' },
-  { chave: 'sinalizacao', rotulo: 'Sinalização de trânsito' },
-  { chave: 'arvore', rotulo: 'Árvore e poda' },
-  { chave: 'esgoto', rotulo: 'Esgoto e drenagem' },
-  { chave: 'outros', rotulo: 'Outros' },
+  { chave: 'buraco', rotulo: 'Buraco ou via danificada', icone: '🕳️' },
+  { chave: 'iluminacao', rotulo: 'Iluminação pública', icone: '💡' },
+  { chave: 'lixo', rotulo: 'Lixo e entulho', icone: '🗑️' },
+  { chave: 'calcada', rotulo: 'Calçada', icone: '🚶' },
+  { chave: 'sinalizacao', rotulo: 'Sinalização de trânsito', icone: '🚦' },
+  { chave: 'arvore', rotulo: 'Árvore e poda', icone: '🌳' },
+  { chave: 'esgoto', rotulo: 'Esgoto e drenagem', icone: '💧' },
+  { chave: 'outros', rotulo: 'Outros', icone: '📌' },
 ];
 const CHAVES_CATEGORIA = CATEGORIAS.map((c) => c.chave);
 
@@ -64,6 +64,22 @@ export function rotuloCategoria(chave) {
   if (chave == null) return null;
   return CATEGORIAS.find((c) => c.chave === chave)?.rotulo ?? 'Outra categoria';
 }
+
+// Ícone decorativo da categoria (Fase 10). Sem categoria ou chave desconhecida: alfinete.
+export function iconeCategoria(chave) {
+  return CATEGORIAS.find((c) => c.chave === chave)?.icone ?? '📍';
+}
+
+// Status copiados de STATUS_VALIDOS em df_resolve/routes/denuncia_routes.py, na mesma ordem (Fase 10).
+export const STATUS = ['Pendente', 'Em análise', 'Resolvida', 'Rejeitada'];
+// Cores do selo de cada status. O texto do status sempre aparece; a cor só reforça.
+// Contraste do texto sobre o fundo, conferido por script: 6,2:1, 8,0:1, 7,6:1 e 8,1:1.
+export const CORES_STATUS = {
+  Pendente: { fundo: '#FFE9B0', texto: '#7A4B00' },
+  'Em análise': { fundo: '#D9E6FF', texto: '#0B3D91' },
+  Resolvida: { fundo: '#D7F0DF', texto: '#14532D' },
+  Rejeitada: { fundo: '#F3E3E3', texto: '#7F1D1D' },
+};
 
 // Mesmas mensagens do servidor para os textos. No cadastro tudo é obrigatório, inclusive a categoria
 // (regra só do app; a API aceita sem). Na edição ({ edicao: true }) só os campos enviados são
