@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { SplashScreen, Stack } from 'expo-router';
 
+import { estiloCabecalho } from '../components/estiloCabecalho';
 import { SessaoProvider, useSessao } from '../contexts/sessao';
 
 // A splash fica até sabermos se há sessão válida.
@@ -22,12 +23,12 @@ function Navegacao() {
   }, [carregando]);
 
   return (
-    <Stack screenOptions={{ headerTitleAlign: 'center' }}>
+    <Stack screenOptions={estiloCabecalho}>
       <Stack.Protected guard={!!token}>
         <Stack.Screen name="(app)" options={{ headerShown: false }} />
       </Stack.Protected>
       <Stack.Protected guard={!token}>
-        <Stack.Screen name="login" options={{ title: 'Entrar' }} />
+        <Stack.Screen name="login" options={{ headerShown: false }} />
         <Stack.Screen name="cadastro" options={{ title: 'Criar conta' }} />
       </Stack.Protected>
       <Stack.Screen name="diagnostico" options={{ title: 'Teste de conexão' }} />

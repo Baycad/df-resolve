@@ -52,9 +52,9 @@ export default function Diagnostico() {
 }
 
 const styles = StyleSheet.create({
-  tela: { flex: 1, padding: 24, gap: 16, backgroundColor: cores.fundo, justifyContent: 'center' },
+  tela: { flex: 1, padding: 24, gap: 16, backgroundColor: cores.fundoTela, justifyContent: 'center' },
   url: { fontSize: tipo.secundario, color: cores.textoSecundario, textAlign: 'center' },
-  caixa: { padding: 16, borderRadius: 8, gap: 8, alignItems: 'center', backgroundColor: cores.superficiePressionada },
+  caixa: { padding: 16, borderRadius: 16, gap: 8, alignItems: 'center', backgroundColor: cores.fundo },
   sucesso: { backgroundColor: cores.sucessoFundo },
   rotulo: { fontSize: tipo.corpo, fontWeight: '600', color: cores.texto },
   texto: { fontSize: tipo.corpo, textAlign: 'center', color: cores.texto },

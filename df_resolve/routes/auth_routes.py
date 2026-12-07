@@ -178,7 +178,9 @@ def logout():
 @bp.route('/me', methods=['GET'])
 @login_required
 def me():
-    return jsonify({'id': current_user.id, 'username': current_user.username})
+    # is_admin (Fase 10): o app mostra o Painel. Quem decide o acesso é sempre o servidor.
+    return jsonify({'id': current_user.id, 'username': current_user.username,
+                    'is_admin': bool(current_user.is_admin)})
 
 
 @bp.route('/check', methods=['GET'])

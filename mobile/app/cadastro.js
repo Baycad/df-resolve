@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { useRouter } from 'expo-router';
 
-import { Botao, Campo, cores, Mensagem, Tela, tipo } from '../components/ui';
+import { Botao, Campo, cores, Mensagem, Secao, Tela, tipo } from '../components/ui';
 import { useSessao } from '../contexts/sessao';
 import { api, textoDoErro } from '../services/api';
 import { SENHA_MIN, USUARIO_MAX, USUARIO_MIN, validarCadastro } from '../utils/validacao';
@@ -47,6 +47,7 @@ export default function Cadastro() {
 
   return (
     <Tela>
+      <Secao titulo="Crie sua conta para registrar denúncias">
       <Text style={styles.dica}>
         Usuário: {USUARIO_MIN} a {USUARIO_MAX} caracteres (letras, números, ponto, hífen e sublinhado). Senha: pelo menos {SENHA_MIN} caracteres.
       </Text>
@@ -94,6 +95,7 @@ export default function Cadastro() {
       />
       <Mensagem>{erro}</Mensagem>
       <Botao titulo="Criar conta" onPress={enviar} carregando={enviando} />
+      </Secao>
     </Tela>
   );
 }
