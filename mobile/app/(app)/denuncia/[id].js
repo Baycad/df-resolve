@@ -73,18 +73,20 @@ function Resumo({ denuncia }) {
 }
 
 // Passos do acompanhamento: mostra em que ponto a denúncia está.
+// Resolvida é o estado final: o último passo também aparece concluído (✓).
 const PASSOS = ['Pendente', 'Em análise', 'Resolvida'];
 function Andamento({ status }) {
   if (status === 'Rejeitada') {
     return <Mensagem tipo="aviso">A equipe analisou e não vai atender esta denúncia.</Mensagem>;
   }
   const atual = PASSOS.indexOf(status);
+  const concluidos = status === 'Resolvida' ? PASSOS.length : atual;
   return (
     <View style={styles.passos} accessible accessibilityLabel={`Andamento: ${status}`}>
       {PASSOS.map((passo, i) => (
         <View key={passo} style={styles.passo}>
           <View style={[styles.bolinha, i <= atual && styles.bolinhaFeita]}>
-            <Text style={[styles.textoBolinha, i <= atual && styles.textoBolinhaFeita]}>{i < atual ? '✓' : i + 1}</Text>
+            <Text style={[styles.textoBolinha, i <= atual && styles.textoBolinhaFeita]}>{i < concluidos ? '✓' : i + 1}</Text>
           </View>
           <Text style={[styles.textoPasso, i === atual && styles.textoPassoAtual]}>{passo}</Text>
         </View>
