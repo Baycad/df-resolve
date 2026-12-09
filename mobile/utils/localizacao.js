@@ -7,7 +7,8 @@ import { arredondarCoordenada } from './validacao';
 // Mensagens aprovadas (CB1).
 export const MENSAGENS_LOCALIZACAO = {
   negada: 'Sem permissão de localização. Você pode registrar a denúncia sem ela.',
-  bloqueada: 'Libere a localização nas configurações do aparelho para usar este recurso.',
+  // E4: a tela mostra o link "Abrir configurações" junto. Vale também no detalhe (denúncia já registrada).
+  bloqueada: 'A localização está bloqueada para este app. Ela é opcional, mas você pode liberar nas configurações.',
   desligada: 'Ative a localização do aparelho e tente de novo.',
   tempo: 'Não foi possível obter a localização. Tente de novo.',
 };

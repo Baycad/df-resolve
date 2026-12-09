@@ -7,7 +7,8 @@ export const TAMANHO_MAXIMO_FOTO = 5 * 1024 * 1024;
 
 export const MENSAGENS_FOTO = {
   cameraNegada: 'Sem permissão para usar a câmera. Você pode escolher uma foto da galeria.',
-  cameraBloqueada: 'Libere a câmera nas configurações do aparelho para tirar fotos.',
+  // V6: cita a Galeria, que continua funcionando; a tela mostra o link "Abrir configurações" junto.
+  cameraBloqueada: 'A câmera está bloqueada para este app. Libere nas configurações ou escolha uma foto da Galeria.',
   grande: 'A foto ficou maior que 5 MB. Tente outra foto.',
   formato: 'Formato não aceito. Use uma foto JPEG ou PNG.',
   falha: 'Não foi possível abrir a câmera ou a galeria. Tente de novo.',

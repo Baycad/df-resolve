@@ -3,11 +3,22 @@ import { Alert, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
 import { FotoLocal, SemFoto } from '../../components/Foto';
-import { Botao, Campo, cores, Link, Mensagem, Secao, SeletorCategoria, Tela, tipo } from '../../components/ui';
+import {
+  Botao,
+  Campo,
+  cores,
+  Link,
+  LinkConfiguracoes,
+  Mensagem,
+  Secao,
+  SeletorCategoria,
+  Tela,
+  tipo,
+} from '../../components/ui';
 import { useSessao } from '../../contexts/sessao';
 import { api, ErroApi, textoDoErro } from '../../services/api';
-import { escolherFoto } from '../../utils/foto';
-import { obterLocalizacao } from '../../utils/localizacao';
+import { escolherFoto, MENSAGENS_FOTO } from '../../utils/foto';
+import { MENSAGENS_LOCALIZACAO, obterLocalizacao } from '../../utils/localizacao';
 import {
   CAMPOS_DENUNCIA,
   CATEGORIAS,
@@ -189,6 +200,7 @@ export default function NovaDenuncia() {
         </View>
         {foto ? <Link titulo="Remover foto" onPress={() => setFoto(null)} desabilitado={ocupado} /> : null}
         <Mensagem tipo="aviso">{avisoFoto}</Mensagem>
+        {avisoFoto === MENSAGENS_FOTO.cameraBloqueada ? <LinkConfiguracoes /> : null}
       </Secao>
       <Secao titulo="Localização (opcional)">
         <Text style={styles.valor}>
@@ -201,6 +213,7 @@ export default function NovaDenuncia() {
           <Link titulo="Remover localização" onPress={removerLocalizacao} desabilitado={ocupado} />
         ) : null}
         <Mensagem tipo="aviso">{avisoLocal}</Mensagem>
+        {avisoLocal === MENSAGENS_LOCALIZACAO.bloqueada ? <LinkConfiguracoes /> : null}
       </Secao>
       <Mensagem>{erro}</Mensagem>
       {etapa ? <Text style={styles.etapa}>{etapa}</Text> : null}

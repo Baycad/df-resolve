@@ -11,6 +11,7 @@ import {
   EstadoVazio,
   IconeCategoria,
   Link,
+  LinkConfiguracoes,
   Mensagem,
   Secao,
   SeletorCategoria,
@@ -20,8 +21,8 @@ import {
 } from '../../../components/ui';
 import { useSessao } from '../../../contexts/sessao';
 import { api, ErroApi, textoDoErro } from '../../../services/api';
-import { escolherFoto } from '../../../utils/foto';
-import { obterLocalizacao } from '../../../utils/localizacao';
+import { escolherFoto, MENSAGENS_FOTO } from '../../../utils/foto';
+import { MENSAGENS_LOCALIZACAO, obterLocalizacao } from '../../../utils/localizacao';
 import {
   CAMPOS_DENUNCIA,
   CATEGORIAS,
@@ -425,6 +426,7 @@ export default function DetalheDenuncia() {
           <Link titulo="Remover foto" onPress={confirmarRemocaoFoto} desabilitado={bloqueado} />
         ) : null}
         <Mensagem tipo="aviso">{avisoFoto}</Mensagem>
+        {avisoFoto === MENSAGENS_FOTO.cameraBloqueada ? <LinkConfiguracoes /> : null}
       </Secao>
       <Secao titulo="Categoria">
         <SeletorCategoria opcoes={CATEGORIAS} valor={categoria} onChange={setCategoria} desabilitado={ocupado !== null} />
@@ -483,6 +485,7 @@ export default function DetalheDenuncia() {
           <Link titulo="Remover localização" onPress={removerLocalizacao} desabilitado={ocupado !== null || obtendoLocal} />
         ) : null}
         <Mensagem tipo="aviso">{avisoLocal}</Mensagem>
+        {avisoLocal === MENSAGENS_LOCALIZACAO.bloqueada ? <LinkConfiguracoes /> : null}
       </Secao>
       <Mensagem>{erro}</Mensagem>
       <Botao

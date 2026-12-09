@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -278,17 +279,33 @@ export function Botao({ titulo, onPress, carregando = false, desabilitado = fals
 }
 
 // Alvo de toque de 48 dp de altura (mínimo do Android) pela própria área do Pressable, sem hitSlop.
-export function Link({ titulo, onPress, desabilitado = false }) {
+// dica (opcional): accessibilityHint, lido pelo leitor de tela depois do título.
+export function Link({ titulo, onPress, desabilitado = false, dica }) {
   return (
     <Pressable
       onPress={onPress}
       disabled={desabilitado}
       accessibilityRole="link"
+      accessibilityHint={dica}
       accessibilityState={{ disabled: desabilitado }}
       style={({ pressed }) => [styles.alvoLink, pressed && !desabilitado && styles.botaoPressionado]}
     >
       <Text style={[styles.link, desabilitado && styles.linkInativo]}>{titulo}</Text>
     </Pressable>
+  );
+}
+
+// Atalho para as permissões do app nas configurações do Android (V6 + E4). Aparece só junto do aviso de
+// permissão bloqueada (o Android não pergunta mais). No Expo Go, abre a página do próprio Expo Go.
+// Se o Android recusar abrir, o toque não faz nada.
+export function LinkConfiguracoes({ desabilitado = false }) {
+  return (
+    <Link
+      titulo="Abrir configurações"
+      dica="Abre as permissões do app nas configurações do Android"
+      onPress={() => Linking.openSettings().catch(() => {})}
+      desabilitado={desabilitado}
+    />
   );
 }
 
