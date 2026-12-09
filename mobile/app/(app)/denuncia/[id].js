@@ -37,6 +37,13 @@ import {
 const STATUS_EDITAVEL = 'Pendente';
 const NAO_ENCONTRADA = 'Denúncia não encontrada. Ela pode ter sido excluída.';
 const STATUS_MUDOU = 'O status desta denúncia mudou e as alterações não foram salvas.';
+// Nota da tela só para leitura: diz à pessoa por que não dá para alterar.
+const NOTAS_LEITURA = {
+  'Em análise': 'Sua denúncia está em análise pela equipe e não pode ser alterada.',
+  Resolvida: 'Esta denúncia foi resolvida e não pode ser alterada. Se o problema voltar, registre uma nova.',
+  Rejeitada: 'Esta denúncia foi encerrada e não pode ser alterada.',
+};
+const NOTA_LEITURA_PADRAO = 'Esta denúncia não pode ser alterada.';
 const SEM_CATEGORIA = 'Sem categoria';
 const SEM_LOCALIZACAO = 'Sem localização';
 
@@ -201,6 +208,15 @@ export default function DetalheDenuncia() {
     setAvisoLocal('');
   }
 
+  // 409 na troca ou na remoção da foto: o status mudou depois que a tela abriu. Recarrega e mostra só
+  // para leitura, com o aviso (carregar não o apaga).
+  async function recarregarAposMudancaDeStatus() {
+    setAviso(STATUS_MUDOU);
+    setFotoOcupada(false);
+    setFotoNova(null);
+    await carregar();
+  }
+
   async function trocarFoto(origem) {
     if (fotoOcupada || travado.current) return;
     setAvisoFoto('');
@@ -221,10 +237,7 @@ export default function DetalheDenuncia() {
         return;
       }
       if (e instanceof ErroApi && e.status === 409) {
-        setAviso(STATUS_MUDOU);
-        setFotoOcupada(false);
-        setFotoNova(null);
-        await carregar();
+        await recarregarAposMudancaDeStatus();
         return;
       }
       setAvisoFoto(textoDoErro(e));
@@ -243,6 +256,10 @@ export default function DetalheDenuncia() {
     } catch (e) {
       if (e instanceof ErroApi && e.status === 401) {
         await sessaoExpirada();
+        return;
+      }
+      if (e instanceof ErroApi && e.status === 409) {
+        await recarregarAposMudancaDeStatus();
         return;
       }
       setAvisoFoto(textoDoErro(e));
@@ -373,9 +390,7 @@ export default function DetalheDenuncia() {
           <Leitura rotulo="Descrição" valor={original.descricao} />
           <Leitura rotulo="Localização" valor={textoLocalizacao(original.latitude, original.longitude) ?? SEM_LOCALIZACAO} />
         </Secao>
-        <Text style={styles.nota}>
-          {`Só é possível alterar denúncias com status ${STATUS_EDITAVEL}.`}
-        </Text>
+        <Text style={styles.nota}>{NOTAS_LEITURA[original.status] ?? NOTA_LEITURA_PADRAO}</Text>
       </Tela>
     );
   }
