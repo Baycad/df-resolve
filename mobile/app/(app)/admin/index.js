@@ -96,9 +96,13 @@ export default function PainelAdmin() {
         ListHeaderComponent={
           <View style={styles.cabecalho}>
             <View style={styles.faixa}>
-              <Text style={styles.titulo}>{denuncias.length} denúncias no DF</Text>
+              <Text style={styles.titulo}>{qtd(denuncias.length, 'denúncia', 'denúncias')} no DF</Text>
               <Text style={styles.subtitulo}>
-                {contagem('Pendente')} aguardando análise · {contagem('Em análise')} em análise
+                {qtd(contagem('Pendente'), 'pendente', 'pendentes')} · {contagem('Em análise')} em análise
+              </Text>
+              <Text style={styles.subtitulo}>
+                {qtd(contagem('Resolvida'), 'resolvida', 'resolvidas')} ·{' '}
+                {qtd(contagem('Rejeitada'), 'rejeitada', 'rejeitadas')}
               </Text>
             </View>
             <Filtro
@@ -132,6 +136,11 @@ export default function PainelAdmin() {
       />
     </View>
   );
+}
+
+// Número com a palavra no singular ou no plural: "1 resolvida", "37 pendentes".
+function qtd(n, singular, plural) {
+  return `${n} ${n === 1 ? singular : plural}`;
 }
 
 const styles = StyleSheet.create({

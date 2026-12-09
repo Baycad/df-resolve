@@ -119,11 +119,11 @@ export default function MinhasDenuncias() {
     <View style={styles.cabecalho}>
       <View style={styles.resumo}>
         <Text style={styles.ola}>{usuario ? `Olá, ${usuario}` : 'Olá'}</Text>
-        <Text style={styles.subtitulo}>Acompanhe o que você registrou no DF.</Text>
+        <Text style={styles.subtitulo}>{fraseTotal(denuncias.length)}</Text>
         <View style={styles.numeros}>
-          <Numero valor={denuncias.length} rotulo="Total" />
           <Numero valor={contagem('Pendente') + contagem('Em análise')} rotulo="Em andamento" />
           <Numero valor={contagem('Resolvida')} rotulo="Resolvidas" />
+          <Numero valor={contagem('Rejeitada')} rotulo="Rejeitadas" />
         </View>
       </View>
       {admin ? (
@@ -208,6 +208,13 @@ export default function MinhasDenuncias() {
   );
 }
 
+// Total na frase do topo (V3): as três caixas somam este número. Conta todas, nunca só as filtradas.
+function fraseTotal(total) {
+  if (total === 0) return 'Você ainda não registrou denúncias.';
+  if (total === 1) return '1 denúncia registrada no DF.';
+  return `${total} denúncias registradas no DF.`;
+}
+
 function Numero({ valor, rotulo }) {
   return (
     <View style={styles.numero}>
@@ -237,9 +244,18 @@ const styles = StyleSheet.create({
   ola: { fontSize: tipo.tituloTela, fontWeight: '700', color: cores.sobrePrimaria },
   subtitulo: { fontSize: tipo.secundario, color: cores.sobrePrimaria },
   numeros: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  numero: { flex: 1, backgroundColor: cores.primariaEscura, borderRadius: 14, paddingVertical: 10, alignItems: 'center' },
+  // Com a fonte grande, o rótulo quebra em duas linhas: o textAlign centraliza cada linha e o
+  // paddingHorizontal afasta o texto da borda da caixa.
+  numero: {
+    flex: 1,
+    backgroundColor: cores.primariaEscura,
+    borderRadius: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+  },
   valorNumero: { fontSize: tipo.secao, fontWeight: '700', color: cores.sobrePrimaria },
-  rotuloNumero: { fontSize: tipo.ajuda, color: cores.sobrePrimariaSuave },
+  rotuloNumero: { fontSize: tipo.ajuda, color: cores.sobrePrimariaSuave, textAlign: 'center' },
   faixaAdmin: {
     marginHorizontal: 16,
     flexDirection: 'row',
