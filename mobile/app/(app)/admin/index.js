@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CartaoDenuncia } from '../../../components/CartaoDenuncia';
 import { Botao, Carregando, cores, EstadoVazio, Filtro, tipo } from '../../../components/ui';
@@ -13,6 +14,7 @@ import { STATUS } from '../../../utils/validacao';
 // para os números de cada filtro aparecerem sem outra requisição.
 export default function PainelAdmin() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { token, sessaoExpirada } = useSessao();
   const [estado, setEstado] = useState('carregando'); // carregando | pronto | erro
   const [denuncias, setDenuncias] = useState([]);
@@ -84,7 +86,8 @@ export default function PainelAdmin() {
       <FlatList
         data={filtradas}
         keyExtractor={(d) => String(d.id)}
-        contentContainerStyle={styles.lista}
+        // E2: o fim da lista soma a barra de navegação do Android (borda a borda), como a Tela (L1).
+        contentContainerStyle={[styles.lista, { paddingBottom: 24 + insets.bottom }]}
         refreshControl={
           <RefreshControl
             refreshing={atualizando}
@@ -146,7 +149,7 @@ function qtd(n, singular, plural) {
 const styles = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cores.fundoTela },
   botaoErro: { alignSelf: 'stretch', marginTop: 8 },
-  lista: { paddingBottom: 24, flexGrow: 1 },
+  lista: { flexGrow: 1 }, // paddingBottom no FlatList, com insets.bottom (E2)
   cabecalho: { gap: 12, marginBottom: 12 },
   faixa: {
     backgroundColor: cores.primaria,

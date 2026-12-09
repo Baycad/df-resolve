@@ -205,15 +205,11 @@ export function SeletorCategoria({ rotulo, opcoes, valor, onChange, desabilitado
   );
 }
 
-// Filtro de uma linha, com rolagem lateral. opcoes: [{ chave, rotulo, total? }]; chave null = "Todas".
+// Filtro em linhas (V1): quebra quando não cabe, sem rolagem lateral. Sem deslize de lado, o dedo
+// não começa o gesto sobre o primeiro cartão. opcoes: [{ chave, rotulo, total? }]; chave null = "Todas".
 export function Filtro({ opcoes, valor, onChange }) {
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={styles.filtro}
-      accessibilityRole="tablist"
-    >
+    <View style={styles.filtro} accessibilityRole="tablist">
       {opcoes.map((opcao) => {
         const marcado = valor === opcao.chave;
         const rotulo = opcao.total != null ? `${opcao.rotulo} (${opcao.total})` : opcao.rotulo;
@@ -233,7 +229,7 @@ export function Filtro({ opcoes, valor, onChange }) {
           </Pressable>
         );
       })}
-    </ScrollView>
+    </View>
   );
 }
 
@@ -429,14 +425,15 @@ const styles = StyleSheet.create({
   iconeChip: { fontSize: tipo.corpo },
   textoChip: { fontSize: tipo.corpo, color: cores.texto },
   textoChipMarcado: { color: cores.sobrePrimaria, fontWeight: '600' },
-  filtro: { gap: 8, paddingHorizontal: 16, paddingVertical: 4 },
+  // Filtros (V1 + E1): em linhas, alvo de 48 dp e borda com contraste (4,8:1), como os chips de categoria.
+  filtro: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingVertical: 4 },
   chipFiltro: {
-    minHeight: 40,
+    minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: 16,
-    borderRadius: 20,
+    borderRadius: 24,
     borderWidth: 1,
-    borderColor: cores.bordaSuave,
+    borderColor: cores.borda,
     backgroundColor: cores.fundo,
   },
   chipFiltroMarcado: { backgroundColor: cores.primaria, borderColor: cores.primaria },
