@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Botao, Campo, cores, Link, Mensagem, Secao, Tela, tipo } from '../components/ui';
+import { Botao, Campo, CampoSenha, cores, Link, Mensagem, Secao, Tela, tipo } from '../components/ui';
 import { useSessao } from '../contexts/sessao';
 import { ErroApi, textoDoErro } from '../services/api';
 import { validarLogin } from '../utils/validacao';
@@ -66,13 +66,12 @@ export default function Login() {
             onSubmitEditing={() => campoSenha.current?.focus()}
             submitBehavior="submit"
           />
-          <Campo
+          <CampoSenha
             ref={campoSenha}
             rotulo="Senha"
             value={senha}
             onChangeText={setSenha}
             editable={!enviando}
-            secureTextEntry
             autoCapitalize="none"
             autoCorrect={false}
             autoComplete="password"

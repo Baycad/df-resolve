@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { useRouter } from 'expo-router';
 
-import { Botao, Campo, cores, Mensagem, Secao, Tela, tipo } from '../components/ui';
+import { Botao, Campo, CampoSenha, cores, Mensagem, Secao, Tela, tipo } from '../components/ui';
 import { useSessao } from '../contexts/sessao';
 import { api, textoDoErro } from '../services/api';
 import { SENHA_MIN, USUARIO_MAX, USUARIO_MIN, validarCadastro } from '../utils/validacao';
@@ -64,13 +64,12 @@ export default function Cadastro() {
         onSubmitEditing={() => campoSenha.current?.focus()}
         submitBehavior="submit"
       />
-      <Campo
+      <CampoSenha
         ref={campoSenha}
         rotulo="Senha"
         value={senha}
         onChangeText={setSenha}
         editable={!enviando}
-        secureTextEntry
         autoCapitalize="none"
         autoCorrect={false}
         autoComplete="new-password"
@@ -79,13 +78,12 @@ export default function Cadastro() {
         onSubmitEditing={() => campoConfirmacao.current?.focus()}
         submitBehavior="submit"
       />
-      <Campo
+      <CampoSenha
         ref={campoConfirmacao}
         rotulo="Confirmar senha"
         value={confirmacao}
         onChangeText={setConfirmacao}
         editable={!enviando}
-        secureTextEntry
         autoCapitalize="none"
         autoCorrect={false}
         autoComplete="new-password"

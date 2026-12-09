@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -123,6 +123,44 @@ export function Campo({ rotulo, ref, ajuda, estilo, ...props }) {
         {...props}
       />
       {ajuda ? <Text style={styles.ajuda}>{ajuda}</Text> : null}
+    </View>
+  );
+}
+
+// Campo de senha com botão Mostrar/Ocultar dentro da moldura (V8). A senha começa sempre oculta.
+// Todas as outras props vão para o TextInput, como no Campo; o secureTextEntry é controlado aqui.
+// Sem corretor nem maiúscula automática, para que a senha visível não seja alterada pelo teclado.
+export function CampoSenha({ rotulo, ref, ...props }) {
+  const idRotulo = useId();
+  const [visivel, setVisivel] = useState(false);
+  const inativo = props.editable === false;
+  return (
+    <View style={styles.campo}>
+      <Text nativeID={idRotulo} style={styles.rotulo}>
+        {rotulo}
+      </Text>
+      <View style={[styles.molduraSenha, inativo && styles.entradaInativa]}>
+        <TextInput
+          ref={ref}
+          style={styles.entradaSenha}
+          placeholderTextColor={cores.textoSecundario}
+          accessibilityLabelledBy={idRotulo}
+          autoCapitalize="none"
+          autoCorrect={false}
+          {...props}
+          secureTextEntry={!visivel}
+        />
+        <Pressable
+          onPress={() => setVisivel((v) => !v)}
+          disabled={inativo}
+          accessibilityRole="button"
+          accessibilityLabel={visivel ? 'Ocultar senha' : 'Mostrar senha'}
+          accessibilityState={{ disabled: inativo }}
+          style={({ pressed }) => [styles.botaoSenha, pressed && !inativo && styles.botaoPressionado]}
+        >
+          <Text style={[styles.textoBotaoSenha, inativo && styles.linkInativo]}>{visivel ? 'Ocultar' : 'Mostrar'}</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -352,6 +390,26 @@ const styles = StyleSheet.create({
     backgroundColor: cores.fundo,
   },
   entradaInativa: { backgroundColor: cores.superficiePressionada },
+  // Campo de senha: a moldura tem a borda do campo comum; a entrada e o botão ficam dentro dela.
+  molduraSenha: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: cores.borda,
+    borderRadius: 12,
+    backgroundColor: cores.fundo,
+  },
+  entradaSenha: {
+    flex: 1,
+    paddingLeft: 14,
+    paddingRight: 4,
+    paddingVertical: 12,
+    fontSize: tipo.corpo,
+    color: cores.texto,
+  },
+  // Alvo de toque de 48 dp (mínimo do Android) pela própria área do Pressable, sem hitSlop.
+  botaoSenha: { minHeight: 48, minWidth: 48, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 14 },
+  textoBotaoSenha: { color: cores.primaria, fontSize: tipo.secundario, fontWeight: '600' },
   // Alvo de toque de 48 dp de altura em cada chip (mínimo do Android); raio de metade da altura.
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
