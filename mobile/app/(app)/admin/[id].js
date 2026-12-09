@@ -129,7 +129,7 @@ export default function GerenciarDenuncia() {
           </View>
         </View>
       </Secao>
-      {denuncia.foto_url ? <FotoDenuncia token={token} fotoUrl={denuncia.foto_url} altura={240} /> : null}
+      {denuncia.foto_url ? <FotoDenuncia token={token} fotoUrl={denuncia.foto_url} /> : null}
       <Secao titulo="Mudar status">
         <SeletorCategoria opcoes={opcoes} valor={status} onChange={setStatus} desabilitado={salvando} />
         <Mensagem>{erro}</Mensagem>

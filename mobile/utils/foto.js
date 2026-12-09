@@ -13,8 +13,9 @@ export const MENSAGENS_FOTO = {
   falha: 'Não foi possível abrir a câmera ou a galeria. Tente de novo.',
 };
 
-// Compressão no aparelho: JPEG com qualidade 0,6 e corte em 4:3 (o editor deixa ajustar o enquadramento).
-const OPCOES = { mediaTypes: ['images'], quality: 0.6, allowsEditing: true, aspect: [4, 3], exif: false };
+// Compressão no aparelho: qualidade 0,6 e recorte livre (V4): o editor deixa ajustar o enquadramento
+// em qualquer proporção, inclusive em pé.
+const OPCOES = { mediaTypes: ['images'], quality: 0.6, allowsEditing: true, exif: false };
 
 // Nunca lança erro. Devolve { foto: { uri, mimeType, largura, altura } }, { cancelado: true } ou { aviso }.
 export async function escolherFoto(origem) {

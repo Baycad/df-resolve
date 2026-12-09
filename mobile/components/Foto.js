@@ -13,13 +13,39 @@ const LIMITE_CACHE = 20;
 const cache = new Map(); // foto_url -> data URI (o mais antigo sai primeiro)
 const pendentes = new Map(); // foto_url -> Promise: duas telas não baixam a mesma foto ao mesmo tempo
 let tokenDoCache = null; // trocou de conta (outro token): o cache é esvaziado
+// Proporção (largura / altura) de cada foto já exibida, pela foto_url: ao reabrir a mesma denúncia,
+// a moldura já nasce com a proporção certa e não pula (V4). Mesmo limite e mesma limpeza do cache.
+const proporcoes = new Map();
+
+// Foto inteira (V4): a moldura segue a proporção da foto, com resizeMode "contain" (nada é cortado).
+// Enquanto a proporção não chega (onLoad), vale 4:3. Fotos mais altas que 3:4 ficam com faixas laterais,
+// para a moldura não ocupar a tela toda.
+const PROPORCAO_INICIAL = 4 / 3;
+const PROPORCAO_MINIMA = 3 / 4;
+
+function limitar(proporcao) {
+  return Number.isFinite(proporcao) && proporcao > 0 ? Math.max(proporcao, PROPORCAO_MINIMA) : PROPORCAO_INICIAL;
+}
+
+// Largura / altura informadas pelo <Image> ao carregar, ou null.
+function proporcaoDoEvento(evento) {
+  const fonte = evento?.nativeEvent?.source;
+  return fonte?.width > 0 && fonte?.height > 0 ? fonte.width / fonte.height : null;
+}
 
 function conferirDono(token) {
   if (token !== tokenDoCache) {
     cache.clear();
     pendentes.clear();
+    proporcoes.clear();
     tokenDoCache = token;
   }
+}
+
+function guardarProporcao(fotoUrl, proporcao) {
+  proporcoes.delete(fotoUrl);
+  proporcoes.set(fotoUrl, proporcao);
+  while (proporcoes.size > LIMITE_CACHE) proporcoes.delete(proporcoes.keys().next().value);
 }
 
 function guardar(fotoUrl, dataUri) {
@@ -77,19 +103,28 @@ function useFoto(token, fotoUrl) {
   return resultado;
 }
 
-// Foto já enviada, no detalhe e no painel do administrador.
-export function FotoDenuncia({ token, fotoUrl, altura = 220, estilo }) {
+// Foto já enviada, inteira, no detalhe e no painel do administrador.
+export function FotoDenuncia({ token, fotoUrl, estilo }) {
   const { estado, uri } = useFoto(token, fotoUrl);
   const [falhaAoExibir, setFalhaAoExibir] = useState(null); // foto_url cuja imagem não decodificou
+  const [medida, setMedida] = useState(null); // { fotoUrl, proporcao } da foto exibida agora
   if (!fotoUrl) return null;
   const erro = estado === 'erro' || falhaAoExibir === fotoUrl;
+  const guardada = tokenDoCache === token ? proporcoes.get(fotoUrl) : undefined;
+  const proporcao = medida?.fotoUrl === fotoUrl ? medida.proporcao : guardada;
   return (
-    <View style={[styles.moldura, { height: altura }, estilo]}>
+    <View style={[styles.moldura, { width: '100%', aspectRatio: limitar(proporcao) }, estilo]}>
       {estado === 'pronta' && !erro ? (
         <Image
           source={{ uri }}
           style={StyleSheet.absoluteFill}
-          resizeMode="cover"
+          resizeMode="contain"
+          onLoad={(evento) => {
+            const nova = proporcaoDoEvento(evento);
+            if (nova == null) return;
+            setMedida({ fotoUrl, proporcao: nova });
+            if (tokenDoCache === token) guardarProporcao(fotoUrl, nova);
+          }}
           onError={() => setFalhaAoExibir(fotoUrl)}
           accessible
           accessibilityLabel="Foto do local da denúncia"
@@ -101,14 +136,20 @@ export function FotoDenuncia({ token, fotoUrl, altura = 220, estilo }) {
   );
 }
 
-// Foto escolhida no aparelho, ainda não enviada.
-export function FotoLocal({ uri, altura = 220 }) {
+// Foto escolhida no aparelho, ainda não enviada: inteira, como vai ser enviada (V4).
+export function FotoLocal({ uri }) {
+  const [medida, setMedida] = useState(null); // { uri, proporcao }
+  const proporcao = medida?.uri === uri ? medida.proporcao : undefined;
   return (
-    <View style={[styles.moldura, { height: altura }]}>
+    <View style={[styles.moldura, { width: '100%', aspectRatio: limitar(proporcao) }]}>
       <Image
         source={{ uri }}
         style={StyleSheet.absoluteFill}
-        resizeMode="cover"
+        resizeMode="contain"
+        onLoad={(evento) => {
+          const nova = proporcaoDoEvento(evento);
+          if (nova != null) setMedida({ uri, proporcao: nova });
+        }}
         accessible
         accessibilityLabel="Foto escolhida para a denúncia"
       />
